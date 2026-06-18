@@ -1,0 +1,57 @@
+{
+  "name": "poster-pro",
+  "version": "1.0.0",
+  "description": "A premium poster editor desktop app for macOS",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev:vite": "vite",
+    "dev:electron": "tsc -p electron/tsconfig.json && electron .",
+    "dev": "concurrently -n \"Vite,Electron\" -c \"blue,green\" \"npm run dev:vite\" \"sleep 2 && npm run dev:electron\"",
+    "build:vite": "vite build",
+    "build:electron": "tsc -p electron/tsconfig.json",
+    "build": "npm run build:vite && npm run build:electron",
+    "pack:dir": "npm run build && electron-builder --dir",
+    "pack:universal": "npm run build && electron-builder --mac --universal"
+  },
+  "keywords": [],
+  "author": "Antigravity",
+  "license": "ISC",
+  "dependencies": {
+    "fabric": "^5.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.7",
+    "@types/react": "^18.2.79",
+    "@types/react-dom": "^18.2.25",
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.4.19",
+    "concurrently": "^8.2.2",
+    "electron": "^30.5.1",
+    "electron-builder": "^24.13.3",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.3",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.8"
+  },
+  "build": {
+    "appId": "com.posterpro.app",
+    "productName": "PosterPro",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "dist-electron/**/*",
+      "dist-vite/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "target": [
+        "dmg"
+      ],
+      "gatekeeperAssess": false,
+      "icon": "build/icon.icns"
+    }
+  }
+}

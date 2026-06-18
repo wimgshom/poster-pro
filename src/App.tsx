@@ -1,0 +1,558 @@
+import React, { useRef, useState, useEffect } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { CanvasEditor, CanvasEditorRef } from './components/CanvasEditor';
+import { ControlPanel } from './components/ControlPanel';
+import { PRESET_TEMPLATES, PosterTemplate } from './templates';
+import type { fabric } from 'fabric';
+
+export const App: React.FC = () => {
+  const canvasRef = useRef<CanvasEditorRef>(null);
+  const [selectedObject, setSelectedObject] = useState<fabric.Object | null>(null);
+  const [currentTemplateName, setCurrentTemplateName] = useState('未命名海报');
+  const currentTemplateNameRef = useRef(currentTemplateName);
+  useEffect(() => {
+    currentTemplateNameRef.current = currentTemplateName;
+  }, [currentTemplateName]);
+
+  const [layers, setLayers] = useState<{ id: string; type: string; name: string; isActive: boolean }[]>([]);
+  const layersRef = useRef(layers);
+  useEffect(() => {
+    layersRef.current = layers;
+  }, [layers]);
+
+  const [canvasWidth, setCanvasWidth] = useState(800);
+  const [canvasHeight, setCanvasHeight] = useState(1200);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [userTemplates, setUserTemplates] = useState<{ name: string; data: any }[]>([]);
+
+  const fetchUserTemplates = async () => {
+    if (!electronAPI) return;
+    try {
+      const list = await electronAPI.getUserTemplates();
+      setUserTemplates(list || []);
+    } catch (err) {
+      console.error('获取自定义模板失败:', err);
+    }
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 2500);
+  };
+
+  const syncCanvasSize = () => {
+    if (canvasRef.current) {
+      const size = canvasRef.current.getCanvasSize();
+      setCanvasWidth(size.width);
+      setCanvasHeight(size.height);
+    }
+  };
+
+  const handleUpdateCanvasSize = (width: number, height: number) => {
+    setCanvasWidth(width);
+    setCanvasHeight(height);
+    canvasRef.current?.updateCanvasSize(width, height);
+  };
+  
+  // 防止在初始化加载时触发自动保存覆盖空白
+  const isInitializedRef = useRef<boolean>(false);
+  const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isLoadingRef = useRef<boolean>(false);
+
+  const electronAPI = (window as any).electronAPI;
+
+  const userTemplatesRef = useRef(userTemplates);
+  useEffect(() => {
+    userTemplatesRef.current = userTemplates;
+  }, [userTemplates]);
+
+  // 辅助函数：获取下一个可用的唯一序列项目名称
+  const getNextAvailableName = (baseName: string) => {
+    let newName = baseName;
+    let counter = 1;
+    const existingNames = userTemplatesRef.current.map((ut) => ut.name);
+    while (existingNames.includes(newName)) {
+      counter++;
+      newName = `${baseName}${counter}`;
+    }
+    return newName;
+  };
+
+  // 1. 初始化时尝试读取上次的状态，若无则加载默认第一个海报模板
+  useEffect(() => {
+    const initializeApp = async () => {
+      isLoadingRef.current = true;
+      // 稍微延时以确保 Fabric 画布初始化完成
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await fetchUserTemplates();
+
+      if (electronAPI) {
+        try {
+          const lastState = await electronAPI.getLastState();
+          if (lastState) {
+            const parsed = JSON.parse(lastState);
+            if (canvasRef.current && parsed) {
+              let canvasJSON = parsed;
+              let name = '恢复的草稿';
+              if (parsed.canvasJSON) {
+                canvasJSON = parsed.canvasJSON;
+                name = parsed.canvasName || '恢复的草稿';
+              }
+              await canvasRef.current.loadCanvasFromJSON(canvasJSON);
+              setCurrentTemplateName(name);
+              syncLayers();
+              syncCanvasSize();
+              isInitializedRef.current = true;
+              setTimeout(() => {
+                isLoadingRef.current = false;
+              }, 200);
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('恢复历史工作区失败:', err);
+        }
+      }
+
+      // 回退到加载默认模板
+      if (PRESET_TEMPLATES.length > 0) {
+        await handleSelectTemplate(PRESET_TEMPLATES[0]);
+      }
+      isInitializedRef.current = true;
+      setTimeout(() => {
+        isLoadingRef.current = false;
+      }, 200);
+    };
+
+    initializeApp();
+
+    // 全局按键拦截监听 (⌘Z / ⌘⇧Z)
+    window.addEventListener('keydown', handleGlobalKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  // 2. 全局键盘快捷键拦截
+  const handleGlobalKeyDown = (e: KeyboardEvent) => {
+    // 若焦点在 textarea 或 input 输入框内，则不拦截，由浏览器默认撤销处理
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+      return;
+    }
+
+    const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+    if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        // ⌘⇧Z / Ctrl+Shift+Z => Redo 重做
+        canvasRef.current?.redo();
+      } else {
+        // ⌘Z / Ctrl+Z => Undo 撤销
+        canvasRef.current?.undo();
+      }
+    }
+
+    // ⌘A 全选
+    if (isCmdOrCtrl && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      canvasRef.current?.selectAll();
+    }
+
+    // ⌘S 手动保存项目
+    if (isCmdOrCtrl && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      handleManualSave();
+    }
+
+    // Delete / Backspace 删除选中元素
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      canvasRef.current?.deleteSelected();
+    }
+  };
+
+  // 3. 选择并应用模板 (作为草稿预览，不立即在本地创建项目文件)
+  const handleSelectTemplate = async (template: PosterTemplate) => {
+    if (canvasRef.current) {
+      isLoadingRef.current = true;
+      await canvasRef.current.loadTemplate(template);
+      setCurrentTemplateName(template.name.split(' (')[0]);
+      syncLayers();
+      syncCanvasSize();
+      setTimeout(() => {
+        isLoadingRef.current = false;
+      }, 200);
+    }
+  };
+
+  // 4. 画布事件回调：选中图层变化
+  const handleObjectSelected = (obj: fabric.Object | null) => {
+    setSelectedObject(obj);
+    syncLayers();
+  };
+
+  // 5. 同步图层面板列表
+  const syncLayers = () => {
+    if (canvasRef.current) {
+      const list = canvasRef.current.getLayersList();
+      setLayers(list);
+    }
+  };
+
+  // 6. 画布修改时的防抖自动保存 (自动晋升为全新的本地项目文件，同步写入)
+  const handleCanvasUpdated = () => {
+    syncLayers();
+
+    if (!isInitializedRef.current || isLoadingRef.current || !electronAPI) return;
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    
+    saveTimerRef.current = setTimeout(async () => {
+      const json = canvasRef.current?.getCanvasJSON();
+      if (json) {
+        let activeName = currentTemplateNameRef.current;
+
+        // 判断当前项目是否是系统预置模板或临时名称
+        const isPreset = PRESET_TEMPLATES.some(
+          (p) => p.name.split(' (')[0] === activeName
+        );
+        const isTemporary = activeName === '恢复的草稿' || activeName === '未命名海报' || !activeName.trim();
+
+        if (isPreset || isTemporary) {
+          const baseName = isPreset ? `${activeName} 设计` : '未命名文件';
+          activeName = getNextAvailableName(baseName);
+          setCurrentTemplateName(activeName);
+        }
+
+        // A. 自动更新覆盖物理项目文件
+        await electronAPI.saveUserTemplate(activeName, JSON.stringify(json));
+
+        // B. 自动保存草稿以供冷启动恢复
+        const lastStateData = {
+          canvasName: activeName,
+          canvasJSON: json
+        };
+        await electronAPI.saveLastState(JSON.stringify(lastStateData));
+
+        // 刷新项目列表
+        await fetchUserTemplates();
+      }
+    }, 1500); // 1.5 秒无修改自动写盘持久化
+  };
+
+  // 7. 导出高清 PNG 图片
+  const handleExportPNG = async () => {
+    if (!canvasRef.current || !electronAPI) return;
+    try {
+      const base64 = canvasRef.current.exportToPNG();
+      if (base64) {
+        const res = await electronAPI.exportImage(currentTemplateName, base64);
+        if (res.success) {
+          // 导出成功
+        } else if (res.error) {
+          alert('导出图片失败: ' + res.error);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // 8. 图层元素选择联动
+  const handleSelectLayer = (id: string) => {
+    canvasRef.current?.selectObjectById(id);
+  };
+
+  // 8.5. 获取当前画布 JSON 表达（用于侧边栏保存模板）
+  const handleGetCurrentJSON = () => {
+    return canvasRef.current?.getCanvasJSON();
+  };
+
+  // 8.6. 从自定义 JSON 加载画布
+  const handleLoadCustomJSON = async (json: any, name: string) => {
+    if (canvasRef.current) {
+      isLoadingRef.current = true;
+      await canvasRef.current.loadCanvasFromJSON(json);
+      setCurrentTemplateName(name);
+      syncLayers();
+      syncCanvasSize();
+      showToast(`已加载项目 "${name}"`);
+      setTimeout(() => {
+        isLoadingRef.current = false;
+      }, 200);
+    }
+  };
+
+  // 8.7. 更新选中的文本属性
+  const handleUpdateTextAttribute = (key: string, value: any) => {
+    canvasRef.current?.updateTextAttribute(key, value);
+    handleCanvasUpdated();
+  };
+
+  // 8.8. 删除选中的图层
+  const handleDeleteSelected = () => {
+    canvasRef.current?.deleteSelected();
+    handleCanvasUpdated();
+  };
+
+  // 8.9. 图层前移
+  const handleBringForward = () => {
+    canvasRef.current?.bringForward();
+    handleCanvasUpdated();
+  };
+
+  // 8.10. 图层后移
+  const handleSendBackwards = () => {
+    canvasRef.current?.sendBackwards();
+    handleCanvasUpdated();
+  };
+
+  // 9. 上传图片 (作为新图层置入，不改变画布比例)
+  const handleAddImage = (base64: string) => {
+    if (canvasRef.current) {
+      canvasRef.current.addImage(base64);
+      handleCanvasUpdated();
+      showToast('已添加新图片图层！');
+    }
+  };
+
+  // 10. 手动保存工作区状态 (⌘S)
+  const handleManualSave = async () => {
+    if (!electronAPI || !canvasRef.current) return;
+    const json = canvasRef.current.getCanvasJSON();
+    if (json) {
+      let activeName = currentTemplateNameRef.current;
+
+      const isPreset = PRESET_TEMPLATES.some(
+        (p) => p.name.split(' (')[0] === activeName
+      );
+      const isTemporary = activeName === '恢复的草稿' || activeName === '未命名海报' || !activeName.trim();
+
+      if (isPreset || isTemporary) {
+        const baseName = isPreset ? `${activeName} 设计` : '未命名文件';
+        activeName = getNextAvailableName(baseName);
+        setCurrentTemplateName(activeName);
+      }
+
+      await electronAPI.saveUserTemplate(activeName, JSON.stringify(json));
+      
+      const lastStateData = {
+        canvasName: activeName,
+        canvasJSON: json
+      };
+      await electronAPI.saveLastState(JSON.stringify(lastStateData));
+      
+      await fetchUserTemplates();
+      showToast(`项目 "${activeName}" 已手动保存！`);
+    }
+  };
+
+  // 11. 创建新建空白画布并重置 (新建画布默认自动保存为新项目)
+  const handleNewCanvas = async () => {
+    if (!confirm('确定要新建海报项目吗？当前未保存的修改将被清空。')) return;
+
+    const newName = getNextAvailableName('未命名文件');
+
+    const emptyTemplate = {
+      id: 'empty-canvas',
+      name: newName,
+      description: '自定义尺寸空白画布',
+      canvas: {
+        width: 800,
+        height: 1200,
+        backgroundColor: '#12141a',
+      },
+      layers: []
+    };
+
+    if (canvasRef.current && electronAPI) {
+      isLoadingRef.current = true;
+      await canvasRef.current.loadTemplate(emptyTemplate);
+      setCurrentTemplateName(newName);
+      syncLayers();
+      syncCanvasSize();
+
+      // 1. 立即保存为新文件到本地项目目录
+      const json = canvasRef.current.getCanvasJSON();
+      if (json) {
+        await electronAPI.saveUserTemplate(newName, JSON.stringify(json));
+        
+        const lastStateData = {
+          canvasName: newName,
+          canvasJSON: json
+        };
+        await electronAPI.saveLastState(JSON.stringify(lastStateData));
+      }
+      
+      // 2. 刷新项目文件列表
+      await fetchUserTemplates();
+      showToast(`新建项目 "${newName}" 已生成！`);
+      setTimeout(() => {
+        isLoadingRef.current = false;
+      }, 200);
+    }
+  };
+
+  // 12. 重命名本地项目文件
+  const handleRenameProject = async (oldName: string, newName: string): Promise<boolean> => {
+    if (!electronAPI) return false;
+    const cleanNewName = newName.trim();
+    if (!cleanNewName) {
+      showToast('项目名称不能为空');
+      return false;
+    }
+    if (cleanNewName === oldName) return true;
+
+    try {
+      const res = await electronAPI.renameUserTemplate(oldName, cleanNewName);
+      if (res.success) {
+        if (currentTemplateNameRef.current === oldName) {
+          setCurrentTemplateName(cleanNewName);
+          
+          const json = canvasRef.current?.getCanvasJSON();
+          if (json) {
+            const lastStateData = {
+              canvasName: cleanNewName,
+              canvasJSON: json
+            };
+            await electronAPI.saveLastState(JSON.stringify(lastStateData));
+          }
+        }
+        await fetchUserTemplates();
+        showToast(`项目已重命名为 "${cleanNewName}"`);
+        return true;
+      } else {
+        showToast(`重命名失败: ${res.error}`);
+        return false;
+      }
+    } catch (err: any) {
+      showToast(`重命名失败: ${err.message}`);
+      return false;
+    }
+  };
+
+  // 13. 删除本地项目文件
+  const handleDeleteProject = async (name: string): Promise<boolean> => {
+    if (!electronAPI) return false;
+    if (!confirm(`确定要删除项目 "${name}" 吗？`)) return false;
+
+    try {
+      const res = await electronAPI.deleteUserTemplate(name);
+      if (res.success) {
+        if (currentTemplateNameRef.current === name) {
+          if (PRESET_TEMPLATES.length > 0) {
+            await handleSelectTemplate(PRESET_TEMPLATES[0]);
+          } else {
+            setCurrentTemplateName('未命名设计');
+            canvasRef.current?.loadTemplate({
+              id: 'empty',
+              name: '未命名设计',
+              description: '',
+              canvas: { width: 800, height: 1200, backgroundColor: '#12141a' },
+              layers: []
+            });
+          }
+        }
+        await fetchUserTemplates();
+        showToast(`项目 "${name}" 已删除`);
+        return true;
+      } else {
+        showToast(`删除失败: ${res.error}`);
+        return false;
+      }
+    } catch (err: any) {
+      showToast(`删除失败: ${err.message}`);
+      return false;
+    }
+  };
+
+  return (
+    <div className="w-screen h-screen flex flex-col overflow-hidden bg-[#0c0e12] relative">
+      {/* 消息提示框 */}
+      {toastMessage && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/90 text-sky-400 font-bold border border-sky-500/25 shadow-2xl shadow-sky-500/10 backdrop-blur-xl z-50 text-xs tracking-wider select-none transition-all flex items-center gap-2">
+          <svg className="w-4 h-4 text-sky-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+          </svg>
+          {toastMessage}
+        </div>
+      )}
+      {/* 顶部标题栏 & 快捷工具栏 (macOS 融合风格，无缝毛玻璃) */}
+      <header 
+        className="h-16 w-full flex items-center justify-between px-6 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-20 select-none pl-24 shadow-sm"
+        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+      >
+        {/* 当前海报名称 */}
+        <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <span className="text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
+          <input
+            type="text"
+            value={currentTemplateName}
+            onChange={(e) => setCurrentTemplateName(e.target.value)}
+            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-2 py-0.5 text-sm font-bold text-slate-200 w-48 transition-all rounded-lg"
+          />
+        </div>
+
+        {/* 顶部右侧：导出图片按钮 */}
+        <div className="flex items-center gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <button
+            onClick={handleExportPNG}
+            className="h-9 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-2 active:scale-95"
+          >
+            {/* SVG Export PNG */}
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            导出高清 PNG
+          </button>
+        </div>
+      </header>
+
+      {/* 主应用面板三栏区 */}
+      <div className="flex-1 flex overflow-hidden w-full relative">
+        {/* 左侧侧边栏 */}
+        <Sidebar
+          onSelectTemplate={handleSelectTemplate}
+          onAddText={() => canvasRef.current?.addText()}
+          onAddImage={handleAddImage} // 直接上传添加图片
+          currentCanvasJSON={handleGetCurrentJSON}
+          onLoadCustomJSON={handleLoadCustomJSON}
+          onNewCanvas={handleNewCanvas}
+          userTemplates={userTemplates}
+          onRefreshTemplates={fetchUserTemplates}
+          onRenameProject={handleRenameProject}
+          onDeleteProject={handleDeleteProject}
+          currentTemplateName={currentTemplateName}
+        />
+
+        {/* 中间画布区 */}
+        <main className="flex-1 h-full p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner">
+          <CanvasEditor
+            ref={canvasRef}
+            onObjectSelected={handleObjectSelected}
+            onCanvasUpdated={handleCanvasUpdated}
+          />
+        </main>
+
+        {/* 右侧属性调节面板与图层列表 */}
+        <ControlPanel
+          selectedObject={selectedObject}
+          onUpdateTextAttribute={handleUpdateTextAttribute}
+          onDeleteSelected={handleDeleteSelected}
+          onBringForward={handleBringForward}
+          onSendBackwards={handleSendBackwards}
+          layers={layers}
+          onSelectLayer={handleSelectLayer}
+          canvasWidth={canvasWidth}
+          canvasHeight={canvasHeight}
+          onUpdateCanvasSize={handleUpdateCanvasSize}
+        />
+      </div>
+    </div>
+  );
+};
