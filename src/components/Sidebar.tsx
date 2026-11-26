@@ -305,7 +305,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2 flex-shrink-0">
+                      <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity ml-2 flex-shrink-0">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -398,7 +398,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           图层数量: {ut.data.layers?.length || 0}
                         </span>
                       </div>
-                      <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex gap-1.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={(e) => handleExportTemplate(ut.name, ut.data, e)}
                           title="分享文件"

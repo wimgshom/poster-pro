@@ -11,6 +11,19 @@ export const App: React.FC = () => {
   const [selectedObject, setSelectedObject] = useState<fabric.Object | null>(null);
   const [currentTemplateName, setCurrentTemplateName] = useState('未命名海报');
   const [mobileSheet, setMobileSheet] = useState<'none' | 'sidebar' | 'controls'>('none');
+  const [showInstallHint, setShowInstallHint] = useState(false);
+  const isElectron = typeof window !== 'undefined' && Boolean((window as any).electronAPI);
+
+  useEffect(() => {
+    if (isElectron) return;
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true;
+    const isDismissed = sessionStorage.getItem('pwa_hint_dismissed') === '1';
+    if (!isStandalone && !isDismissed) {
+      setShowInstallHint(true);
+    }
+  }, [isElectron]);
   const currentTemplateNameRef = useRef(currentTemplateName);
   useEffect(() => {
     currentTemplateNameRef.current = currentTemplateName;
@@ -483,20 +496,38 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex flex-col overflow-hidden bg-[#0c0e12] relative">
+    <div className="w-full h-[100dvh] flex flex-col overflow-hidden bg-[#0c0e12] relative">
       {/* 消息提示框 */}
       {toastMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/90 text-sky-400 font-bold border border-sky-500/25 shadow-2xl shadow-sky-500/10 backdrop-blur-xl z-50 text-xs tracking-wider select-none transition-all flex items-center gap-2 whitespace-nowrap">
+        <div className="fixed top-[calc(3.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/90 text-sky-400 font-bold border border-sky-500/25 shadow-2xl shadow-sky-500/10 backdrop-blur-xl z-50 text-xs tracking-wider select-none transition-all flex items-center gap-2 whitespace-nowrap">
           <svg className="w-4 h-4 text-sky-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
           </svg>
           {toastMessage}
         </div>
       )}
-      {/* 顶部标题栏 & 快捷工具栏 (紧凑轻量，macOS 融合风格 + iPhone 安全区自适应) */}
+      {/* 仅在网页浏览器打开（非主屏幕 Standalone、非 Electron）时显示添加主屏幕引导 */}
+      {showInstallHint && (
+        <div className="shrink-0 bg-sky-500/15 border-b border-sky-500/25 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-sky-200 z-40">
+          <span className="truncate">
+            iPhone Safari 点「分享 → 添加到主屏幕」，即可无地址栏全屏运行
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.setItem('pwa_hint_dismissed', '1');
+              setShowInstallHint(false);
+            }}
+            className="shrink-0 px-2 py-0.5 rounded bg-white/10 text-sky-300 font-bold touch-manipulation"
+          >
+            知道了
+          </button>
+        </div>
+      )}
+      {/* 顶部标题栏 & 快捷工具栏 (紧凑轻量，Electron 保留红绿灯留白 + iPhone 安全区自适应) */}
       <header 
-        className="shrink-0 min-h-11 xl:h-12 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 lg:px-5 xl:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
-        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+        className={`shrink-0 min-h-11 xl:h-12 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] lg:px-5 ${isElectron ? 'xl:pl-24' : ''} w-full flex items-center justify-between border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation`}
+        style={isElectron ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
       >
         {/* 当前海报名称 */}
         <div className="flex items-center gap-1.5 lg:gap-2 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
