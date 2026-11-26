@@ -131,7 +131,7 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
       const container = canvasContainerRef.current;
       if (!canvas || !container) return;
 
-      const margin = typeof window !== 'undefined' && window.innerWidth < 1024 ? 12 : 40;
+      const margin = typeof window !== 'undefined' && window.innerWidth < 1024 ? 24 : 48;
       const containerWidth = Math.max(container.clientWidth - margin, 100);
       const containerHeight = Math.max(container.clientHeight - margin, 100);
 

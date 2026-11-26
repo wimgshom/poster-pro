@@ -568,7 +568,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* 中间画布区 */}
-        <main className="flex-1 min-w-0 min-h-0 h-full p-2 lg:p-4 xl:p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner overflow-hidden">
+        <main className="flex-1 min-w-0 min-h-0 h-full p-3 lg:p-6 xl:p-8 bg-[#0a0c10] flex items-center justify-center relative shadow-inner overflow-hidden">
           <CanvasEditor
             ref={canvasRef}
             onObjectSelected={handleObjectSelected}
