@@ -56,6 +56,13 @@
 .canvas-container {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  touch-action: none !important;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.canvas-container canvas {
+  touch-action: none !important;
 }
 
 /* 隐藏 Electron 默认的焦点轮廓 */

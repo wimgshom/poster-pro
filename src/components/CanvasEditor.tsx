@@ -47,19 +47,19 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
     const canvasWidthRef = useRef(800);
     const canvasHeightRef = useRef(1200);
 
-    // 美化控制手柄样式（圆形手柄，虚线边框，现代感爆棚；移动端自动放大触控手柄）
+    // 美化控制手柄样式（圆形手柄，虚线边框，现代感爆棚；移动端优化触控命中区防止误触缩放）
     const applyControlStyle = (obj: fabric.Object) => {
-      const isMobileTouch = typeof window !== 'undefined' && window.innerWidth < 768;
+      const isMobileTouch = typeof window !== 'undefined' && (window.innerWidth < 1024 || 'ontouchstart' in window);
       obj.set({
         cornerColor: '#38bdf8', // 亮天蓝色手柄
         cornerStrokeColor: '#ffffff', // 白色描边
         cornerStyle: 'circle', // 圆形手柄
         borderColor: 'rgba(56, 189, 248, 0.7)', // 虚线边框
         borderDashArray: [4, 4],
-        cornerSize: isMobileTouch ? 15 : 9,
-        touchCornerSize: 32,
+        cornerSize: isMobileTouch ? 13 : 9,
+        touchCornerSize: 22,
         transparentCorners: false,
-        padding: isMobileTouch ? 10 : 8,
+        padding: isMobileTouch ? 8 : 8,
       });
 
       // 自动补齐图层唯一 ID
@@ -77,6 +77,9 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
         height: canvasHeightRef.current,
         backgroundColor: '#12141a',
         preserveObjectStacking: true, // 确保图层顺序正常
+        allowTouchScrolling: false, // 禁止画布内触控触发页面滚动
+        targetFindTolerance: 14, // 放宽触控点选容差，手指更容易选中元素
+        stopContextMenu: true, // 禁止长按弹出系统菜单打断拖拽
       });
 
       fabricCanvasRef.current = canvas;
@@ -128,7 +131,7 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
       const container = canvasContainerRef.current;
       if (!canvas || !container) return;
 
-      const margin = typeof window !== 'undefined' && window.innerWidth < 768 ? 16 : 40;
+      const margin = typeof window !== 'undefined' && window.innerWidth < 1024 ? 12 : 40;
       const containerWidth = Math.max(container.clientWidth - margin, 100);
       const containerHeight = Math.max(container.clientHeight - margin, 100);
 
@@ -697,7 +700,7 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
         ref={canvasContainerRef} 
         className="w-full h-full flex items-center justify-center overflow-hidden bg-[#0a0c10] border border-white/5 rounded-2xl relative shadow-2xl"
       >
-        <div className="canvas-container relative bg-[#12141a] rounded-xl overflow-hidden border border-white/5 shadow-inner">
+        <div className="canvas-container touch-none relative bg-[#12141a] rounded-xl overflow-hidden border border-white/5 shadow-inner">
           <canvas ref={canvasRef} />
         </div>
       </div>

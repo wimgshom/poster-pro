@@ -112,7 +112,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const isText = selectedObject && selectedObject.type === 'i-text';
 
   return (
-    <div className="w-full xl:w-80 h-full glass-panel p-5 xl:p-6 xl:border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
+    <div className="w-full min-[680px]:w-52 lg:w-64 xl:w-80 h-full glass-panel p-3 lg:p-5 xl:p-6 min-[680px]:border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
       {/* 滚动内容区 */}
       <div className="flex-1 overflow-y-auto space-y-6 pr-1">
         {/* --- 属性面板头部 --- */}
