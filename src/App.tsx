@@ -493,32 +493,32 @@ export const App: React.FC = () => {
           {toastMessage}
         </div>
       )}
-      {/* 顶部标题栏 & 快捷工具栏 (macOS 融合风格 + iPhone 安全区自适应) */}
+      {/* 顶部标题栏 & 快捷工具栏 (紧凑轻量，macOS 融合风格 + iPhone 安全区自适应) */}
       <header 
-        className="shrink-0 min-h-14 xl:h-16 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 lg:px-6 xl:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
+        className="shrink-0 min-h-11 xl:h-12 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 lg:px-5 xl:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         {/* 当前海报名称 */}
         <div className="flex items-center gap-1.5 lg:gap-2 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <span className="hidden lg:inline text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
+          <span className="hidden lg:inline text-slate-500 text-[11px] font-semibold uppercase tracking-wider">当前设计</span>
           <input
             type="text"
             value={currentTemplateName}
             onChange={(e) => setCurrentTemplateName(e.target.value)}
-            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-1.5 lg:px-2 py-0.5 text-sm font-bold text-slate-200 w-32 sm:w-44 xl:w-48 truncate transition-all rounded-lg"
+            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-1.5 py-0.5 text-xs font-bold text-slate-200 w-32 sm:w-44 xl:w-48 truncate transition-all rounded-lg"
           />
         </div>
 
         {/* 顶部右侧：触控撤销重做 + 导出图片按钮 */}
-        <div className="flex items-center gap-1.5 lg:gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <div className="flex xl:hidden items-center gap-1 mr-1">
+        <div className="flex items-center gap-1.5 lg:gap-2.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <div className="flex xl:hidden items-center gap-1 mr-0.5">
             <button
               type="button"
               onClick={() => canvasRef.current?.undo()}
               title="撤销"
-              className="w-8 h-8 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
+              className="w-7 h-7 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
               </svg>
             </button>
@@ -526,9 +526,9 @@ export const App: React.FC = () => {
               type="button"
               onClick={() => canvasRef.current?.redo()}
               title="重做"
-              className="w-8 h-8 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
+              className="w-7 h-7 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
               </svg>
             </button>
@@ -536,10 +536,10 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleExportPNG}
-            className="h-8 lg:h-9 px-3.5 lg:px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-1.5 lg:gap-2 active:scale-95 whitespace-nowrap touch-manipulation"
+            className="h-7 xl:h-8 px-3 xl:px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-[11px] font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-1.5 active:scale-95 whitespace-nowrap touch-manipulation"
           >
             {/* SVG Export PNG */}
-            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
             <span className="hidden sm:inline">导出高清 PNG</span>

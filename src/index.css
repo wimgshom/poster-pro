@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-size: 14.4px;
+  }
   html, body, #root {
     height: 100%;
     width: 100%;
