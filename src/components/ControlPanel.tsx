@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { fabric } from 'fabric';
+import { getPlatformAPI } from '../utils/platformAPI';
 
 interface ControlPanelProps {
   selectedObject: fabric.Object | null;
@@ -69,14 +70,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     }
   };
 
-  const electronAPI = (window as any).electronAPI;
+  const platformAPI = getPlatformAPI();
 
-  // 获取 Mac 系统字体
+  // 获取系统/可用字体
   useEffect(() => {
     const fetchFonts = async () => {
-      if (!electronAPI) return;
       try {
-        const fonts = await electronAPI.getMacFonts();
+        const fonts = await platformAPI.getMacFonts();
         if (fonts && fonts.length > 0) {
           setSystemFonts(fonts);
         }
@@ -110,7 +110,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const isText = selectedObject && selectedObject.type === 'i-text';
 
   return (
-    <div className="w-80 h-full glass-panel p-6 border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
+    <div className="w-full lg:w-80 h-full glass-panel p-5 lg:p-6 lg:border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
       {/* 滚动内容区 */}
       <div className="flex-1 overflow-y-auto space-y-6 pr-1">
         {/* --- 属性面板头部 --- */}

@@ -46,17 +46,19 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
     const canvasWidthRef = useRef(800);
     const canvasHeightRef = useRef(1200);
 
-    // 美化控制手柄样式（圆形手柄，虚线边框，现代感爆棚）
+    // 美化控制手柄样式（圆形手柄，虚线边框，现代感爆棚；移动端自动放大触控手柄）
     const applyControlStyle = (obj: fabric.Object) => {
+      const isMobileTouch = typeof window !== 'undefined' && window.innerWidth < 768;
       obj.set({
         cornerColor: '#38bdf8', // 亮天蓝色手柄
         cornerStrokeColor: '#ffffff', // 白色描边
         cornerStyle: 'circle', // 圆形手柄
         borderColor: 'rgba(56, 189, 248, 0.7)', // 虚线边框
         borderDashArray: [4, 4],
-        cornerSize: 9,
+        cornerSize: isMobileTouch ? 15 : 9,
+        touchCornerSize: 32,
         transparentCorners: false,
-        padding: 8,
+        padding: isMobileTouch ? 10 : 8,
       });
 
       // 自动补齐图层唯一 ID
@@ -78,9 +80,13 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
 
       fabricCanvasRef.current = canvas;
 
-      // 2. 自适应屏幕缩放计算
+      // 2. 自适应屏幕缩放计算 (支持窗口缩放及移动端容器尺寸变化)
       resizeCanvas();
       window.addEventListener('resize', resizeCanvas);
+      const resizeObserver = new ResizeObserver(() => {
+        resizeCanvas();
+      });
+      resizeObserver.observe(canvasContainerRef.current);
 
       // 3. 监听选择事件，回传选中的元素给父组件
       const handleSelection = () => {
@@ -109,6 +115,7 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
 
       // 4. 清理函数
       return () => {
+        resizeObserver.disconnect();
         window.removeEventListener('resize', resizeCanvas);
         canvas.dispose();
       };
@@ -120,9 +127,9 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
       const container = canvasContainerRef.current;
       if (!canvas || !container) return;
 
-      const margin = 40;
-      const containerWidth = container.clientWidth - margin;
-      const containerHeight = container.clientHeight - margin;
+      const margin = typeof window !== 'undefined' && window.innerWidth < 768 ? 16 : 40;
+      const containerWidth = Math.max(container.clientWidth - margin, 100);
+      const containerHeight = Math.max(container.clientHeight - margin, 100);
 
       const w = canvasWidthRef.current;
       const h = canvasHeightRef.current;

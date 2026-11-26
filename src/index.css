@@ -3,8 +3,18 @@
 @tailwind utilities;
 
 @layer base {
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   body {
     @apply antialiased text-slate-200 bg-[#0c0e12] select-none font-sans;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 }
 

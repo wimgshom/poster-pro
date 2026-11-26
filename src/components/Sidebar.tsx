@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PRESET_TEMPLATES, PosterTemplate } from '../templates';
+import { getPlatformAPI } from '../utils/platformAPI';
 
 interface SidebarProps {
   onSelectTemplate: (template: PosterTemplate) => void;
@@ -54,19 +55,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
 
-  const electronAPI = (window as any).electronAPI;
+  const platformAPI = getPlatformAPI();
 
   useEffect(() => {
     onRefreshTemplates();
   }, []);
 
   const handleImageUpload = async () => {
-    if (!electronAPI) {
-      alert('非桌面端环境，无法访问本地文件');
-      return;
-    }
     try {
-      const base64 = await electronAPI.selectLocalImage();
+      const base64 = await platformAPI.selectLocalImage();
       if (base64) {
         onAddImage(base64);
       }
@@ -88,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
     setLoading(true);
     try {
-      const res = await electronAPI.saveUserTemplate(newTemplateName, JSON.stringify(json));
+      const res = await platformAPI.saveUserTemplate(newTemplateName, JSON.stringify(json));
       if (res.success) {
         setNewTemplateName('');
         await onRefreshTemplates();
@@ -108,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (!confirm(`确定要删除文件 "${name}" 吗？`)) return;
 
     try {
-      const res = await electronAPI.deleteUserTemplate(name);
+      const res = await platformAPI.deleteUserTemplate(name);
       if (res.success) {
         await onRefreshTemplates();
       } else {
@@ -121,9 +118,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleExportTemplate = async (name: string, data: any, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!electronAPI) return;
     try {
-      const res = await electronAPI.exportTemplate(name, JSON.stringify(data));
+      const res = await platformAPI.exportTemplate(name, JSON.stringify(data));
       if (res.success) {
         // 成功
       } else if (res.error) {
@@ -135,12 +131,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const handleImportTemplate = async () => {
-    if (!electronAPI) return;
     try {
-      const res = await electronAPI.importTemplate();
+      const res = await platformAPI.importTemplate();
       if (res) {
         onLoadCustomJSON(res.data, res.name);
-        await electronAPI.saveUserTemplate(res.name, JSON.stringify(res.data));
+        await platformAPI.saveUserTemplate(res.name, JSON.stringify(res.data));
         await onRefreshTemplates();
         alert(`成功导入文件 "${res.name}"！`);
       }
@@ -150,9 +145,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <div className="w-80 h-full glass-panel flex flex-col border-r border-white/5 relative z-10 select-none shadow-2xl">
-      {/* 软件标题区域 */}
-      <div className="p-6 pb-5 border-b border-white/5 flex items-center gap-3.5">
+    <div className="w-full lg:w-80 h-full glass-panel flex flex-col lg:border-r border-white/5 relative z-10 select-none shadow-2xl">
+      {/* 软件标题区域 (移动端隐藏以节省空间) */}
+      <div className="hidden lg:flex p-6 pb-5 border-b border-white/5 items-center gap-3.5">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
           {/* Logo SVG */}
           <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">

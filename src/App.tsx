@@ -3,12 +3,14 @@ import { Sidebar } from './components/Sidebar';
 import { CanvasEditor, CanvasEditorRef } from './components/CanvasEditor';
 import { ControlPanel } from './components/ControlPanel';
 import { PRESET_TEMPLATES, PosterTemplate } from './templates';
+import { getPlatformAPI } from './utils/platformAPI';
 import type { fabric } from 'fabric';
 
 export const App: React.FC = () => {
   const canvasRef = useRef<CanvasEditorRef>(null);
   const [selectedObject, setSelectedObject] = useState<fabric.Object | null>(null);
   const [currentTemplateName, setCurrentTemplateName] = useState('未命名海报');
+  const [mobileSheet, setMobileSheet] = useState<'none' | 'sidebar' | 'controls'>('none');
   const currentTemplateNameRef = useRef(currentTemplateName);
   useEffect(() => {
     currentTemplateNameRef.current = currentTemplateName;
@@ -26,9 +28,8 @@ export const App: React.FC = () => {
   const [userTemplates, setUserTemplates] = useState<{ name: string; data: any }[]>([]);
 
   const fetchUserTemplates = async () => {
-    if (!electronAPI) return;
     try {
-      const list = await electronAPI.getUserTemplates();
+      const list = await platformAPI.getUserTemplates();
       setUserTemplates(list || []);
     } catch (err) {
       console.error('获取自定义模板失败:', err);
@@ -61,7 +62,7 @@ export const App: React.FC = () => {
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isLoadingRef = useRef<boolean>(false);
 
-  const electronAPI = (window as any).electronAPI;
+  const platformAPI = getPlatformAPI();
 
   const userTemplatesRef = useRef(userTemplates);
   useEffect(() => {
@@ -88,32 +89,30 @@ export const App: React.FC = () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       await fetchUserTemplates();
 
-      if (electronAPI) {
-        try {
-          const lastState = await electronAPI.getLastState();
-          if (lastState) {
-            const parsed = JSON.parse(lastState);
-            if (canvasRef.current && parsed) {
-              let canvasJSON = parsed;
-              let name = '恢复的草稿';
-              if (parsed.canvasJSON) {
-                canvasJSON = parsed.canvasJSON;
-                name = parsed.canvasName || '恢复的草稿';
-              }
-              await canvasRef.current.loadCanvasFromJSON(canvasJSON);
-              setCurrentTemplateName(name);
-              syncLayers();
-              syncCanvasSize();
-              isInitializedRef.current = true;
-              setTimeout(() => {
-                isLoadingRef.current = false;
-              }, 200);
-              return;
+      try {
+        const lastState = await platformAPI.getLastState();
+        if (lastState) {
+          const parsed = JSON.parse(lastState);
+          if (canvasRef.current && parsed) {
+            let canvasJSON = parsed;
+            let name = '恢复的草稿';
+            if (parsed.canvasJSON) {
+              canvasJSON = parsed.canvasJSON;
+              name = parsed.canvasName || '恢复的草稿';
             }
+            await canvasRef.current.loadCanvasFromJSON(canvasJSON);
+            setCurrentTemplateName(name);
+            syncLayers();
+            syncCanvasSize();
+            isInitializedRef.current = true;
+            setTimeout(() => {
+              isLoadingRef.current = false;
+            }, 200);
+            return;
           }
-        } catch (err) {
-          console.error('恢复历史工作区失败:', err);
         }
+      } catch (err) {
+        console.error('恢复历史工作区失败:', err);
       }
 
       // 回退到加载默认模板
@@ -208,7 +207,7 @@ export const App: React.FC = () => {
   const handleCanvasUpdated = () => {
     syncLayers();
 
-    if (!isInitializedRef.current || isLoadingRef.current || !electronAPI) return;
+    if (!isInitializedRef.current || isLoadingRef.current) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     
@@ -230,14 +229,14 @@ export const App: React.FC = () => {
         }
 
         // A. 自动更新覆盖物理项目文件
-        await electronAPI.saveUserTemplate(activeName, JSON.stringify(json));
+        await platformAPI.saveUserTemplate(activeName, JSON.stringify(json));
 
         // B. 自动保存草稿以供冷启动恢复
         const lastStateData = {
           canvasName: activeName,
           canvasJSON: json
         };
-        await electronAPI.saveLastState(JSON.stringify(lastStateData));
+        await platformAPI.saveLastState(JSON.stringify(lastStateData));
 
         // 刷新项目列表
         await fetchUserTemplates();
@@ -247,13 +246,13 @@ export const App: React.FC = () => {
 
   // 7. 导出高清 PNG 图片
   const handleExportPNG = async () => {
-    if (!canvasRef.current || !electronAPI) return;
+    if (!canvasRef.current) return;
     try {
       const base64 = canvasRef.current.exportToPNG();
       if (base64) {
-        const res = await electronAPI.exportImage(currentTemplateName, base64);
+        const res = await platformAPI.exportImage(currentTemplateName, base64);
         if (res.success) {
-          // 导出成功
+          showToast('导出成功！');
         } else if (res.error) {
           alert('导出图片失败: ' + res.error);
         }
@@ -323,7 +322,7 @@ export const App: React.FC = () => {
 
   // 10. 手动保存工作区状态 (⌘S)
   const handleManualSave = async () => {
-    if (!electronAPI || !canvasRef.current) return;
+    if (!canvasRef.current) return;
     const json = canvasRef.current.getCanvasJSON();
     if (json) {
       let activeName = currentTemplateNameRef.current;
@@ -339,13 +338,13 @@ export const App: React.FC = () => {
         setCurrentTemplateName(activeName);
       }
 
-      await electronAPI.saveUserTemplate(activeName, JSON.stringify(json));
+      await platformAPI.saveUserTemplate(activeName, JSON.stringify(json));
       
       const lastStateData = {
         canvasName: activeName,
         canvasJSON: json
       };
-      await electronAPI.saveLastState(JSON.stringify(lastStateData));
+      await platformAPI.saveLastState(JSON.stringify(lastStateData));
       
       await fetchUserTemplates();
       showToast(`项目 "${activeName}" 已手动保存！`);
@@ -370,7 +369,7 @@ export const App: React.FC = () => {
       layers: []
     };
 
-    if (canvasRef.current && electronAPI) {
+    if (canvasRef.current) {
       isLoadingRef.current = true;
       await canvasRef.current.loadTemplate(emptyTemplate);
       setCurrentTemplateName(newName);
@@ -380,17 +379,18 @@ export const App: React.FC = () => {
       // 1. 立即保存为新文件到本地项目目录
       const json = canvasRef.current.getCanvasJSON();
       if (json) {
-        await electronAPI.saveUserTemplate(newName, JSON.stringify(json));
+        await platformAPI.saveUserTemplate(newName, JSON.stringify(json));
         
         const lastStateData = {
           canvasName: newName,
           canvasJSON: json
         };
-        await electronAPI.saveLastState(JSON.stringify(lastStateData));
+        await platformAPI.saveLastState(JSON.stringify(lastStateData));
       }
       
       // 2. 刷新项目文件列表
       await fetchUserTemplates();
+      setMobileSheet('none');
       showToast(`新建项目 "${newName}" 已生成！`);
       setTimeout(() => {
         isLoadingRef.current = false;
@@ -400,7 +400,6 @@ export const App: React.FC = () => {
 
   // 12. 重命名本地项目文件
   const handleRenameProject = async (oldName: string, newName: string): Promise<boolean> => {
-    if (!electronAPI) return false;
     const cleanNewName = newName.trim();
     if (!cleanNewName) {
       showToast('项目名称不能为空');
@@ -409,7 +408,7 @@ export const App: React.FC = () => {
     if (cleanNewName === oldName) return true;
 
     try {
-      const res = await electronAPI.renameUserTemplate(oldName, cleanNewName);
+      const res = await platformAPI.renameUserTemplate(oldName, cleanNewName);
       if (res.success) {
         if (currentTemplateNameRef.current === oldName) {
           setCurrentTemplateName(cleanNewName);
@@ -420,7 +419,7 @@ export const App: React.FC = () => {
               canvasName: cleanNewName,
               canvasJSON: json
             };
-            await electronAPI.saveLastState(JSON.stringify(lastStateData));
+            await platformAPI.saveLastState(JSON.stringify(lastStateData));
           }
         }
         await fetchUserTemplates();
@@ -438,11 +437,10 @@ export const App: React.FC = () => {
 
   // 13. 删除本地项目文件
   const handleDeleteProject = async (name: string): Promise<boolean> => {
-    if (!electronAPI) return false;
     if (!confirm(`确定要删除项目 "${name}" 吗？`)) return false;
 
     try {
-      const res = await electronAPI.deleteUserTemplate(name);
+      const res = await platformAPI.deleteUserTemplate(name);
       if (res.success) {
         if (currentTemplateNameRef.current === name) {
           if (PRESET_TEMPLATES.length > 0) {
@@ -471,67 +469,106 @@ export const App: React.FC = () => {
     }
   };
 
+  // 移动端快捷选择图片
+  const handleMobilePickImage = async () => {
+    try {
+      const base64 = await platformAPI.selectLocalImage();
+      if (base64) {
+        handleAddImage(base64);
+        setMobileSheet('none');
+      }
+    } catch (err) {
+      console.error('选择图片失败:', err);
+    }
+  };
+
   return (
-    <div className="w-screen h-screen flex flex-col overflow-hidden bg-[#0c0e12] relative">
+    <div className="w-full h-full flex flex-col overflow-hidden bg-[#0c0e12] relative">
       {/* 消息提示框 */}
       {toastMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/90 text-sky-400 font-bold border border-sky-500/25 shadow-2xl shadow-sky-500/10 backdrop-blur-xl z-50 text-xs tracking-wider select-none transition-all flex items-center gap-2">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-slate-900/90 text-sky-400 font-bold border border-sky-500/25 shadow-2xl shadow-sky-500/10 backdrop-blur-xl z-50 text-xs tracking-wider select-none transition-all flex items-center gap-2 whitespace-nowrap">
           <svg className="w-4 h-4 text-sky-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
           </svg>
           {toastMessage}
         </div>
       )}
-      {/* 顶部标题栏 & 快捷工具栏 (macOS 融合风格，无缝毛玻璃) */}
+      {/* 顶部标题栏 & 快捷工具栏 (macOS 融合风格 + iPhone 安全区自适应) */}
       <header 
-        className="h-16 w-full flex items-center justify-between px-6 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-20 select-none pl-24 shadow-sm"
+        className="shrink-0 min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 lg:px-6 lg:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         {/* 当前海报名称 */}
-        <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <span className="text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
+        <div className="flex items-center gap-1.5 lg:gap-2 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <span className="hidden lg:inline text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
           <input
             type="text"
             value={currentTemplateName}
             onChange={(e) => setCurrentTemplateName(e.target.value)}
-            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-2 py-0.5 text-sm font-bold text-slate-200 w-48 transition-all rounded-lg"
+            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-1.5 lg:px-2 py-0.5 text-sm font-bold text-slate-200 w-32 sm:w-44 lg:w-48 truncate transition-all rounded-lg"
           />
         </div>
 
-        {/* 顶部右侧：导出图片按钮 */}
-        <div className="flex items-center gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+        {/* 顶部右侧：移动端撤销重做 + 导出图片按钮 */}
+        <div className="flex items-center gap-1.5 lg:gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <div className="flex lg:hidden items-center gap-1 mr-1">
+            <button
+              type="button"
+              onClick={() => canvasRef.current?.undo()}
+              title="撤销"
+              className="w-8 h-8 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => canvasRef.current?.redo()}
+              title="重做"
+              className="w-8 h-8 rounded-lg bg-white/[0.04] text-slate-300 flex items-center justify-center active:scale-95 touch-manipulation"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
+              </svg>
+            </button>
+          </div>
           <button
+            type="button"
             onClick={handleExportPNG}
-            className="h-9 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-2 active:scale-95"
+            className="h-8 lg:h-9 px-3.5 lg:px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-1.5 lg:gap-2 active:scale-95 whitespace-nowrap touch-manipulation"
           >
             {/* SVG Export PNG */}
             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            导出高清 PNG
+            <span className="hidden sm:inline">导出高清 PNG</span>
+            <span className="sm:hidden">导出</span>
           </button>
         </div>
       </header>
 
-      {/* 主应用面板三栏区 */}
-      <div className="flex-1 flex overflow-hidden w-full relative">
-        {/* 左侧侧边栏 */}
-        <Sidebar
-          onSelectTemplate={handleSelectTemplate}
-          onAddText={() => canvasRef.current?.addText()}
-          onAddImage={handleAddImage} // 直接上传添加图片
-          currentCanvasJSON={handleGetCurrentJSON}
-          onLoadCustomJSON={handleLoadCustomJSON}
-          onNewCanvas={handleNewCanvas}
-          userTemplates={userTemplates}
-          onRefreshTemplates={fetchUserTemplates}
-          onRenameProject={handleRenameProject}
-          onDeleteProject={handleDeleteProject}
-          currentTemplateName={currentTemplateName}
-        />
+      {/* 主应用面板区 (桌面三栏 / 移动端与折叠屏画布+底部抽屉) */}
+      <div className="flex-1 min-h-0 flex overflow-hidden w-full relative">
+        {/* 桌面左侧侧边栏 */}
+        <div className="hidden lg:flex h-full">
+          <Sidebar
+            onSelectTemplate={handleSelectTemplate}
+            onAddText={() => canvasRef.current?.addText()}
+            onAddImage={handleAddImage}
+            currentCanvasJSON={handleGetCurrentJSON}
+            onLoadCustomJSON={handleLoadCustomJSON}
+            onNewCanvas={handleNewCanvas}
+            userTemplates={userTemplates}
+            onRefreshTemplates={fetchUserTemplates}
+            onRenameProject={handleRenameProject}
+            onDeleteProject={handleDeleteProject}
+            currentTemplateName={currentTemplateName}
+          />
+        </div>
 
         {/* 中间画布区 */}
-        <main className="flex-1 h-full p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner">
+        <main className="flex-1 min-h-0 h-full p-2 lg:p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner overflow-hidden">
           <CanvasEditor
             ref={canvasRef}
             onObjectSelected={handleObjectSelected}
@@ -539,20 +576,156 @@ export const App: React.FC = () => {
           />
         </main>
 
-        {/* 右侧属性调节面板与图层列表 */}
-        <ControlPanel
-          selectedObject={selectedObject}
-          onUpdateTextAttribute={handleUpdateTextAttribute}
-          onDeleteSelected={handleDeleteSelected}
-          onBringForward={handleBringForward}
-          onSendBackwards={handleSendBackwards}
-          layers={layers}
-          onSelectLayer={handleSelectLayer}
-          canvasWidth={canvasWidth}
-          canvasHeight={canvasHeight}
-          onUpdateCanvasSize={handleUpdateCanvasSize}
-        />
+        {/* 桌面右侧属性调节面板与图层列表 */}
+        <div className="hidden lg:flex h-full">
+          <ControlPanel
+            selectedObject={selectedObject}
+            onUpdateTextAttribute={handleUpdateTextAttribute}
+            onDeleteSelected={handleDeleteSelected}
+            onBringForward={handleBringForward}
+            onSendBackwards={handleSendBackwards}
+            layers={layers}
+            onSelectLayer={handleSelectLayer}
+            canvasWidth={canvasWidth}
+            canvasHeight={canvasHeight}
+            onUpdateCanvasSize={handleUpdateCanvasSize}
+          />
+        </div>
+
+        {/* 移动端弹出抽屉遮罩 & 面板 */}
+        {mobileSheet !== 'none' && (
+          <>
+            <div
+              onClick={() => setMobileSheet('none')}
+              className="lg:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-30"
+            />
+            <div className="lg:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] h-[62dvh] bg-[#141720] border-t border-white/10 rounded-t-3xl z-40 flex flex-col overflow-hidden shadow-2xl">
+              <div className="flex items-center justify-between px-5 py-2.5 border-b border-white/5 bg-[#181c26]">
+                <div className="w-10 h-1 rounded-full bg-white/15 mx-auto absolute left-1/2 -translate-x-1/2 top-2" />
+                <span className="text-xs font-bold text-slate-300 tracking-wider uppercase pt-1">
+                  {mobileSheet === 'sidebar' ? '模板与文件' : '属性与图层'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheet('none')}
+                  className="text-xs font-bold text-sky-400 px-2 py-1 rounded-lg active:bg-white/5 touch-manipulation"
+                >
+                  完成
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-hidden">
+                {mobileSheet === 'sidebar' ? (
+                  <Sidebar
+                    onSelectTemplate={(tpl) => {
+                      handleSelectTemplate(tpl);
+                      setMobileSheet('none');
+                    }}
+                    onAddText={() => {
+                      canvasRef.current?.addText();
+                      setMobileSheet('none');
+                    }}
+                    onAddImage={(b64) => {
+                      handleAddImage(b64);
+                      setMobileSheet('none');
+                    }}
+                    currentCanvasJSON={handleGetCurrentJSON}
+                    onLoadCustomJSON={(json, name) => {
+                      handleLoadCustomJSON(json, name);
+                      setMobileSheet('none');
+                    }}
+                    onNewCanvas={handleNewCanvas}
+                    userTemplates={userTemplates}
+                    onRefreshTemplates={fetchUserTemplates}
+                    onRenameProject={handleRenameProject}
+                    onDeleteProject={handleDeleteProject}
+                    currentTemplateName={currentTemplateName}
+                  />
+                ) : (
+                  <ControlPanel
+                    selectedObject={selectedObject}
+                    onUpdateTextAttribute={handleUpdateTextAttribute}
+                    onDeleteSelected={() => {
+                      handleDeleteSelected();
+                      setMobileSheet('none');
+                    }}
+                    onBringForward={handleBringForward}
+                    onSendBackwards={handleSendBackwards}
+                    layers={layers}
+                    onSelectLayer={handleSelectLayer}
+                    canvasWidth={canvasWidth}
+                    canvasHeight={canvasHeight}
+                    onUpdateCanvasSize={handleUpdateCanvasSize}
+                  />
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </div>
+
+      {/* 移动端底部操作栏 */}
+      <nav className="lg:hidden shrink-0 w-full bg-[#141720]/95 backdrop-blur-xl border-t border-white/10 pb-[env(safe-area-inset-bottom)] z-50 touch-manipulation">
+        <div className="h-16 grid grid-cols-4 items-center px-2">
+          <button
+            type="button"
+            onClick={() => setMobileSheet(mobileSheet === 'sidebar' ? 'none' : 'sidebar')}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors touch-manipulation ${
+              mobileSheet === 'sidebar' ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+            }`}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+            </svg>
+            <span className="text-[10px] font-bold">模板/文件</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              canvasRef.current?.addText();
+              setMobileSheet('none');
+              showToast('已添加文本图层');
+            }}
+            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-300 active:text-sky-400 touch-manipulation"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M12 6v14m-3 0h6" />
+            </svg>
+            <span className="text-[10px] font-bold">+ 文字</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleMobilePickImage}
+            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-300 active:text-sky-400 touch-manipulation"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span className="text-[10px] font-bold">+ 图片</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileSheet(mobileSheet === 'controls' ? 'none' : 'controls')}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition-colors relative touch-manipulation ${
+              mobileSheet === 'controls'
+                ? 'text-sky-400 bg-sky-500/10'
+                : selectedObject
+                ? 'text-sky-300'
+                : 'text-slate-400'
+            }`}
+          >
+            {selectedObject && (
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-400 absolute top-1.5 right-5" />
+            )}
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span className="text-[10px] font-bold">属性/图层</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };
