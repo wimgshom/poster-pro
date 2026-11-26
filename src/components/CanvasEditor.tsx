@@ -28,6 +28,7 @@ export interface CanvasEditorRef {
   updateCanvasSize: (width: number, height: number) => void;
   getCanvasSize: () => { width: number; height: number };
   selectAll: () => void;
+  deselectAll: () => void;
 }
 
 export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
@@ -679,6 +680,15 @@ export const CanvasEditor = forwardRef<CanvasEditorRef, CanvasEditorProps>(
         });
         canvas.setActiveObject(sel);
         canvas.requestRenderAll();
+      },
+
+      // === 取消选中 (切回全局画布设置) ===
+      deselectAll: () => {
+        const canvas = fabricCanvasRef.current;
+        if (!canvas) return;
+        canvas.discardActiveObject();
+        canvas.requestRenderAll();
+        onObjectSelected(null);
       }
     }));
 

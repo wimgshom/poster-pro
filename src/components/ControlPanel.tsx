@@ -14,6 +14,7 @@ interface ControlPanelProps {
   canvasWidth: number;
   canvasHeight: number;
   onUpdateCanvasSize: (width: number, height: number) => void;
+  onDeselectObject?: () => void;
 }
 
 export const ControlPanel: React.FC<ControlPanelProps> = ({
@@ -27,6 +28,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   canvasWidth,
   canvasHeight,
   onUpdateCanvasSize,
+  onDeselectObject,
 }) => {
   const [textVal, setTextVal] = useState('');
   const [fontSize, setFontSize] = useState(48);
@@ -110,15 +112,26 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const isText = selectedObject && selectedObject.type === 'i-text';
 
   return (
-    <div className="w-full lg:w-80 h-full glass-panel p-5 lg:p-6 lg:border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
+    <div className="w-full xl:w-80 h-full glass-panel p-5 xl:p-6 xl:border-l border-white/5 flex flex-col relative z-10 shadow-2xl justify-between overflow-hidden">
       {/* 滚动内容区 */}
       <div className="flex-1 overflow-y-auto space-y-6 pr-1">
         {/* --- 属性面板头部 --- */}
-        <div>
-          <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">排版属性编辑</h2>
-          <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mt-1">
-            {selectedObject ? (isText ? '文字图层' : '图片图层') : '全局画布'}
-          </p>
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-bold tracking-wider text-slate-400 uppercase">排版属性编辑</h2>
+            <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mt-1">
+              {selectedObject ? (isText ? '文字图层' : '图片图层') : '全局画布'}
+            </p>
+          </div>
+          {selectedObject && onDeselectObject && (
+            <button
+              type="button"
+              onClick={onDeselectObject}
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[10px] font-bold text-sky-400 tracking-wider transition-colors active:scale-95"
+            >
+              画布尺寸
+            </button>
+          )}
         </div>
 
         {/* --- 1. 选中图层时的具体属性调节 --- */}
@@ -495,7 +508,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   }`}
                 >
                   {/* 图层类型图标 */}
-                  {layer.type === 'text' ? (
+                  {layer.type === 'text' || layer.type === 'i-text' ? (
                     <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M12 6v14m-3 0h6" />
                     </svg>

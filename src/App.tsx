@@ -495,23 +495,23 @@ export const App: React.FC = () => {
       )}
       {/* 顶部标题栏 & 快捷工具栏 (macOS 融合风格 + iPhone 安全区自适应) */}
       <header 
-        className="shrink-0 min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 lg:px-6 lg:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
+        className="shrink-0 min-h-14 xl:h-16 pt-[env(safe-area-inset-top)] w-full flex items-center justify-between px-3 xl:px-6 xl:pl-24 border-b border-white/5 bg-[#141720]/80 backdrop-blur-xl z-30 select-none shadow-sm touch-manipulation"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         {/* 当前海报名称 */}
-        <div className="flex items-center gap-1.5 lg:gap-2 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <span className="hidden lg:inline text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
+        <div className="flex items-center gap-1.5 xl:gap-2 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <span className="hidden xl:inline text-slate-500 text-xs font-semibold uppercase tracking-wider">当前设计</span>
           <input
             type="text"
             value={currentTemplateName}
             onChange={(e) => setCurrentTemplateName(e.target.value)}
-            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-1.5 lg:px-2 py-0.5 text-sm font-bold text-slate-200 w-32 sm:w-44 lg:w-48 truncate transition-all rounded-lg"
+            className="bg-transparent border-0 border-b border-transparent hover:border-white/10 focus:border-sky-500/50 px-1.5 xl:px-2 py-0.5 text-sm font-bold text-slate-200 w-32 sm:w-44 xl:w-48 truncate transition-all rounded-lg"
           />
         </div>
 
         {/* 顶部右侧：移动端撤销重做 + 导出图片按钮 */}
-        <div className="flex items-center gap-1.5 lg:gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <div className="flex lg:hidden items-center gap-1 mr-1">
+        <div className="flex items-center gap-1.5 xl:gap-3.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <div className="flex xl:hidden items-center gap-1 mr-1">
             <button
               type="button"
               onClick={() => canvasRef.current?.undo()}
@@ -536,7 +536,7 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleExportPNG}
-            className="h-8 lg:h-9 px-3.5 lg:px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-1.5 lg:gap-2 active:scale-95 whitespace-nowrap touch-manipulation"
+            className="h-8 xl:h-9 px-3.5 xl:px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-sky-500/10 flex items-center gap-1.5 xl:gap-2 active:scale-95 whitespace-nowrap touch-manipulation"
           >
             {/* SVG Export PNG */}
             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -551,7 +551,7 @@ export const App: React.FC = () => {
       {/* 主应用面板区 (桌面三栏 / 移动端与折叠屏画布+底部抽屉) */}
       <div className="flex-1 min-h-0 flex overflow-hidden w-full relative">
         {/* 桌面左侧侧边栏 */}
-        <div className="hidden lg:flex h-full">
+        <div className="hidden xl:flex h-full">
           <Sidebar
             onSelectTemplate={handleSelectTemplate}
             onAddText={() => canvasRef.current?.addText()}
@@ -568,7 +568,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* 中间画布区 */}
-        <main className="flex-1 min-h-0 h-full p-2 lg:p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner overflow-hidden">
+        <main className="flex-1 min-h-0 h-full p-2 xl:p-6 bg-[#0a0c10] flex items-center justify-center relative shadow-inner overflow-hidden">
           <CanvasEditor
             ref={canvasRef}
             onObjectSelected={handleObjectSelected}
@@ -577,7 +577,7 @@ export const App: React.FC = () => {
         </main>
 
         {/* 桌面右侧属性调节面板与图层列表 */}
-        <div className="hidden lg:flex h-full">
+        <div className="hidden xl:flex h-full">
           <ControlPanel
             selectedObject={selectedObject}
             onUpdateTextAttribute={handleUpdateTextAttribute}
@@ -589,6 +589,7 @@ export const App: React.FC = () => {
             canvasWidth={canvasWidth}
             canvasHeight={canvasHeight}
             onUpdateCanvasSize={handleUpdateCanvasSize}
+            onDeselectObject={() => canvasRef.current?.deselectAll()}
           />
         </div>
 
@@ -597,9 +598,9 @@ export const App: React.FC = () => {
           <>
             <div
               onClick={() => setMobileSheet('none')}
-              className="lg:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-30"
+              className="xl:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-30"
             />
-            <div className="lg:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] h-[62dvh] bg-[#141720] border-t border-white/10 rounded-t-3xl z-40 flex flex-col overflow-hidden shadow-2xl">
+            <div className="xl:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] h-[62dvh] bg-[#141720] border-t border-white/10 rounded-t-3xl z-40 flex flex-col overflow-hidden shadow-2xl">
               <div className="flex items-center justify-between px-5 py-2.5 border-b border-white/5 bg-[#181c26]">
                 <div className="w-10 h-1 rounded-full bg-white/15 mx-auto absolute left-1/2 -translate-x-1/2 top-2" />
                 <span className="text-xs font-bold text-slate-300 tracking-wider uppercase pt-1">
@@ -655,6 +656,7 @@ export const App: React.FC = () => {
                     canvasWidth={canvasWidth}
                     canvasHeight={canvasHeight}
                     onUpdateCanvasSize={handleUpdateCanvasSize}
+                    onDeselectObject={() => canvasRef.current?.deselectAll()}
                   />
                 )}
               </div>
@@ -664,7 +666,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* 移动端底部操作栏 */}
-      <nav className="lg:hidden shrink-0 w-full bg-[#141720]/95 backdrop-blur-xl border-t border-white/10 pb-[env(safe-area-inset-bottom)] z-50 touch-manipulation">
+      <nav className="xl:hidden shrink-0 w-full bg-[#141720]/95 backdrop-blur-xl border-t border-white/10 pb-[env(safe-area-inset-bottom)] z-50 touch-manipulation">
         <div className="h-16 grid grid-cols-4 items-center px-2">
           <button
             type="button"

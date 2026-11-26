@@ -145,9 +145,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <div className="w-full lg:w-80 h-full glass-panel flex flex-col lg:border-r border-white/5 relative z-10 select-none shadow-2xl">
+    <div className="w-full xl:w-80 h-full glass-panel flex flex-col xl:border-r border-white/5 relative z-10 select-none shadow-2xl">
       {/* 软件标题区域 (移动端隐藏以节省空间) */}
-      <div className="hidden lg:flex p-6 pb-5 border-b border-white/5 items-center gap-3.5">
+      <div className="hidden xl:flex p-6 pb-5 border-b border-white/5 items-center gap-3.5">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
           {/* Logo SVG */}
           <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
